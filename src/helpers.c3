@@ -6,6 +6,7 @@ import std::collections::list;
 
 alias Vec4 @private = float[<4>];
 alias Vec3 @private = float[<3>];
+alias Vec2 @private = float[<2>];
 alias ContactPoints @private = Vec3[2];
 alias QuaternionValue = QuaternionNumber {float};
 
@@ -190,4 +191,83 @@ fn Vec3 support_of(Vec3[] pts, Vec3 dir)
 		}
 	}
 	return best;
+}
+
+<*
+ Squared distance from `point` to the segment `[head, tail]`.
+
+ @param point : "Query point"
+ @param head : "Segment start"
+ @param tail : "Segment end"
+
+ @return "Minimum squared Euclidean distance from `point` to the segment"
+*>
+fn float segment_distance_sq(Vec3 point, Vec3 head, Vec3 tail)
+{
+	Vec3 axis = tail - head;
+	float length_sq = axis.dot(axis);
+	if (length_sq <= 1.0e-12f)
+	{
+		Vec3 d = point - head;
+		return d.dot(d);
+	}
+	float t = math::clamp((point - head).dot(axis) / length_sq, 0.0f, 1.0f);
+	Vec3 d = point - (head + axis * t);
+	return d.dot(d);
+}
+
+<*
+ Build a rotation quaternion from three orthonormal basis columns via Shepperd's method.
+
+ @param x : "Transformed X axis column"
+ @param y : "Transformed Y axis column"
+ @param z : "Transformed Z axis column"
+
+ @return "Quaternion representing the basis rotation (unnormalized)"
+*>
+fn Quaternionf quat_from_basis(Vec3 x, Vec3 y, Vec3 z)
+{
+	float m00 = x.x;
+	float m10 = x.y;
+	float m20 = x.z;
+	float m01 = y.x;
+	float m11 = y.y;
+	float m21 = y.z;
+	float m02 = z.x;
+	float m12 = z.y;
+	float m22 = z.z;
+
+	float trace = m00 + m11 + m22;
+	if (trace > 0.0f)
+	{
+		float s = math::sqrt(trace + 1.0f) * 2.0f;
+		return { .v = { (m21 - m12) / s, (m02 - m20) / s, (m10 - m01) / s, 0.25f * s } };
+	}
+	if (m00 > m11 && m00 > m22)
+	{
+		float s = math::sqrt(1.0f + m00 - m11 - m22) * 2.0f;
+		return { .v = { 0.25f * s, (m01 + m10) / s, (m02 + m20) / s, (m21 - m12) / s } };
+	}
+	if (m11 > m22)
+	{
+		float s = math::sqrt(1.0f + m11 - m00 - m22) * 2.0f;
+		return { .v = { (m01 + m10) / s, 0.25f * s, (m12 + m21) / s, (m02 - m20) / s } };
+	}
+	float s = math::sqrt(1.0f + m22 - m00 - m11) * 2.0f;
+	return { .v = { (m02 + m20) / s, (m12 + m21) / s, 0.25f * s, (m10 - m01) / s } };
+}
+
+<*
+ Extract the normalized rotation quaternion from a rigid transform matrix's basis columns.
+
+ @param m : "Rigid transform matrix whose upper-left 3x3 columns are orthonormal"
+
+ @return "Unit rotation quaternion"
+*>
+fn Quaternionf quat_from_matrix(Matrix4f m)
+{
+	return quat_from_basis(
+		{ m.m00, m.m10, m.m20 },
+		{ m.m01, m.m11, m.m21 },
+		{ m.m02, m.m12, m.m22 }).normalize();
 }
