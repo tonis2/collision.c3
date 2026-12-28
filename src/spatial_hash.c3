@@ -5,7 +5,7 @@ import std::collections::list;
 import std::collections::map;
 
 alias CellList = List {sz};
-alias SpatialMap = HashMap {sz, CellList};
+alias SpatialMap = HashMap {ulong, CellList};
 alias LargeList = List {LargeBody};
 alias BoxMap = HashMap {sz, BoxEntry};
 alias GridScratch = List {GridEntry};
@@ -117,7 +117,7 @@ fn void SpatialHash3D.bind(&self) @inline
  The list of ids in a cell, created on the hash's allocator (a fresh `CellList`
  would otherwise bind to the temp allocator — see `bind`).
 *>
-fn CellList* SpatialHash3D.cell(&self, sz key)
+fn CellList* SpatialHash3D.cell(&self, ulong key)
 {
 	self.bind();
 	CellList* cells = self.table.get_or_create_ref(key);
@@ -150,10 +150,10 @@ fn int[<3>] SpatialHash3D.world_to_cell(&self, Vec3 pos)
  share a table entry. The key IS the cell identity — distribution is the
  HashMap's job, so no information may be lost here.
 *>
-fn sz SpatialHash3D.cell_key(&self, int x, int y, int z) @inline
+fn ulong SpatialHash3D.cell_key(&self, int x, int y, int z) @inline
 {
 	const ulong MASK = 0x1f_ffff; // 21 bits per axis
-	return (sz)((((ulong)x & MASK) << 42) | (((ulong)y & MASK) << 21) | ((ulong)z & MASK));
+	return (((ulong)x & MASK) << 42) | (((ulong)y & MASK) << 21) | ((ulong)z & MASK);
 }
 
 <*
@@ -202,7 +202,7 @@ fn bool cell_in_range(int x, int y, int z, int[<3>] lo, int[<3>] hi) @local @inl
 <*
  Drop `id` from one cell, freeing the cell when it empties.
 *>
-fn void SpatialHash3D.erase_from_cell(&self, sz cell_id, sz id)
+fn void SpatialHash3D.erase_from_cell(&self, ulong cell_id, sz id)
 {
 	CellList*? cells = self.table.get_ref(cell_id);
 	if (catch cells) return;
@@ -399,7 +399,7 @@ macro void SpatialHash3D.@get_pairs(&self; @callback(Pair pair))
 	self.bind();
 	self.table.@each_entry(; entry)
 	{
-		sz cell_id = entry.key;
+		ulong cell_id = entry.key;
 		CellList* cells = &entry.value;
 		sz n = cells.len();
 		if (n > 1)
