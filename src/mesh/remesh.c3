@@ -72,10 +72,10 @@ fn void weld_remesh(List {Vec3}* vertices, List {Triangle}* triangles)
 						{
 							uint*? head = cell_head.get_ref(weld_cell_key(cell + (int[<3>]){ dx, dy, dz }));
 							if (catch head) continue;
-							for (uint v = *head; v != NO_VERTEX; v = next_in_cell[v])
+							for (uint v = *head; v != NO_VERTEX; v = next_in_cell[(sz)v])
 							{
 								// Earliest kept vertex wins, as a linear scan in insertion order would give.
-								if (v < match_index && kept[v].near(point, WELD_RADIUS)) match_index = v;
+								if (v < match_index && kept[(sz)v].near(point, WELD_RADIUS)) match_index = v;
 							}
 						}
 					}

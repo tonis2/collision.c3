@@ -225,7 +225,7 @@ fn void select_nth(Vec3* centroids, uint* order, sz start, sz count, sz nth, sz 
 
  @require vertices != null : `Vertices must have values`
  @require triangles != null : `Triangles must have values`
- @require tri_count > 0 && tri_count <= uint::max : `Triangles must have values`
+ @require tri_count > 0 && (ulong)tri_count <= (ulong)uint::max : `Triangles must have values`
 *>
 fn TriBVH* create_tri_bvh(Vec3* vertices, Triangle* triangles, sz tri_count, Allocator allocator = mem)
 {
@@ -274,7 +274,7 @@ fn uint build_bvh_node(BuildData* data, sz start, sz count) @local
 		box.expand_by_aabb(data.boxes[tri]);
 		centroid_box.expand_by_point(data.centroids[tri]);
 	}
-	(*data.nodes)[index].aabb = box;
+	(*data.nodes)[(sz)index].aabb = box;
 
 	if (count <= MAX_TRIS_PER_LEAF) return index;
 
@@ -283,8 +283,8 @@ fn uint build_bvh_node(BuildData* data, sz start, sz count) @local
 
 	build_bvh_node(data, start, mid - start);
 	uint right = build_bvh_node(data, mid, start + count - mid);
-	(*data.nodes)[index].first = right;
-	(*data.nodes)[index].count = 0;
+	(*data.nodes)[(sz)index].first = right;
+	(*data.nodes)[(sz)index].count = 0;
 	return index;
 }
 

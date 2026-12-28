@@ -108,7 +108,7 @@ macro void Mesh.@foreach_tri(&self; @body(Vec3 a, Vec3 b, Vec3 c))
 	foreach (tri : self.triangles)
 	{
 		if (!tri.in_range(vert_count)) continue;
-		@body(self.vertices[tri.x], self.vertices[tri.y], self.vertices[tri.z]);
+		@body(self.vertices[(sz)tri.x], self.vertices[(sz)tri.y], self.vertices[(sz)tri.z]);
 	}
 }
 

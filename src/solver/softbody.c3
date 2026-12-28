@@ -387,9 +387,9 @@ fn void SoftBody.extract_bending_constraints(&self)
 
 fn sz find_opposite_vertex(Triangle tri, sz edge_a, sz edge_b) @local
 {
-	if (tri.x != edge_a && tri.x != edge_b) return tri.x;
-	if (tri.y != edge_a && tri.y != edge_b) return tri.y;
-	return tri.z;
+	if ((sz)tri.x != edge_a && (sz)tri.x != edge_b) return (sz)tri.x;
+	if ((sz)tri.y != edge_a && (sz)tri.y != edge_b) return (sz)tri.y;
+	return (sz)tri.z;
 }
 
 // Dihedral angle of the hinge p0-p1 between faces (p0, p2, p1) and (p0, p1, p3).
@@ -449,7 +449,7 @@ fn float SoftBody.compute_signed_volume(&self)
 	float six_volume = 0;
 	foreach (tri : self.triangles)
 	{
-		six_volume += self.positions[tri.x].dot(self.positions[tri.y].cross(self.positions[tri.z]));
+		six_volume += self.positions[(sz)tri.x].dot(self.positions[(sz)tri.y].cross(self.positions[(sz)tri.z]));
 	}
 	return six_volume * (1.0f / 6.0f);
 }
@@ -686,15 +686,15 @@ fn void SoftBody.solve_volume_constraint(&self, VolumeConstraint* c, float inv_d
 	float six_volume = 0;
 	foreach (tri : self.triangles)
 	{
-		Vec3 v0 = self.positions[tri.x];
-		Vec3 v1 = self.positions[tri.y];
-		Vec3 v2 = self.positions[tri.z];
+		Vec3 v0 = self.positions[(sz)tri.x];
+		Vec3 v1 = self.positions[(sz)tri.y];
+		Vec3 v2 = self.positions[(sz)tri.z];
 
 		Vec3 g0 = v1.cross(v2);
 		six_volume += v0.dot(g0);
-		self.volume_gradients[tri.x] += g0;
-		self.volume_gradients[tri.y] += v2.cross(v0);
-		self.volume_gradients[tri.z] += v0.cross(v1);
+		self.volume_gradients[(sz)tri.x] += g0;
+		self.volume_gradients[(sz)tri.y] += v2.cross(v0);
+		self.volume_gradients[(sz)tri.z] += v0.cross(v1);
 	}
 
 	float constraint_value = six_volume * (1.0f / 6.0f) - c.rest_volume;
@@ -1053,7 +1053,7 @@ fn void SoftBody.generate_rigidbody_collisions(&self, Rigidbody* body)
 		// the one the triangle escapes along negated (as in the rigid path), so a
 		// vertex inside the body projects POSITIVELY past the contact point; the
 		// solver then pushes along -normal.
-		sz[3] indices = { tri.x, tri.y, tri.z };
+		sz[3] indices = { (sz)tri.x, (sz)tri.y, (sz)tri.z };
 		foreach (idx : indices)
 		{
 			Vec3 p = self.positions[idx];

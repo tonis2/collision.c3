@@ -22,7 +22,11 @@ const sz MAX_WORKER_THREADS = 32;
 *>
 fn sz default_worker_count()
 {
-	return (sz)math::clamp(os::num_cpu() - 1, 1, (int)MAX_WORKER_THREADS);
+	$if $defined(os::num_cpu):
+		return (sz)math::clamp(os::num_cpu() - 1, 1, (int)MAX_WORKER_THREADS);
+	$else
+		return 1;
+	$endif
 }
 
 struct WorkItem @local

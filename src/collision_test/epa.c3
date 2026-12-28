@@ -184,14 +184,14 @@ fn bool epa_core(CollisionInfo* info, CollisionShape shape_1, CollisionShape sha
 	faces.push_all(&seed);
 
 	uint closest_face_index = faces.array_view().get_closest();
-	if (closest_face_index >= faces.len()) return false;
+	if (closest_face_index >= (usz)faces.len()) return false;
 
-	Face closest_face = faces[closest_face_index];
+	Face closest_face = faces[(sz)closest_face_index];
 	bool converged = false;
 
 	for (uint i = 0; i < EPA_MAX_ITER; ++i)
 	{
-		closest_face = faces[closest_face_index];
+		closest_face = faces[(sz)closest_face_index];
 
 		Vec3 face_normal = closest_face.normal;
 		Vec3 a_support = shape_1.furthest_point(face_normal);
@@ -231,7 +231,7 @@ fn bool epa_core(CollisionInfo* info, CollisionShape shape_1, CollisionShape sha
 		if (!vertices.reconstruct(&faces, support_point.point, interior)) break;
 
 		closest_face_index = faces.array_view().get_closest();
-		if (closest_face_index >= faces.len()) break;
+		if (closest_face_index >= (usz)faces.len()) break;
 	}
 
 	// Out of iterations, out of room, or an open polytope: not an answer about these shapes.
