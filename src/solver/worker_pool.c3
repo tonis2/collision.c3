@@ -65,9 +65,13 @@ struct WorkerPool
 
 fn sz WorkerPool.workers(&self)
 {
-	// Zero before init: the solver reads this before `run_step` has initialized anything.
-	if (self.state == null) return 0;
-	return self.state.threads.len;
+	$if env::WASM:
+		return self.initialized ? 1 : 0;
+	$else
+		// Zero before init: the solver reads this before `run_step` has initialized anything.
+		if (self.state == null) return 0;
+		return self.state.threads.len;
+	$endif
 }
 
 <*
@@ -76,24 +80,29 @@ fn sz WorkerPool.workers(&self)
 *>
 fn void? WorkerPool.init(&self, sz workers)
 {
-	workers = math::min(workers, MAX_WORKER_THREADS);
+	$if env::WASM:
+		*self = { .state = null, .initialized = true };
+		return;
+	$else
+		workers = math::min(workers, MAX_WORKER_THREADS);
 
-	*self = { .state = mem::new(PoolState), .initialized = true };
-	defer catch self.destroy();
+		*self = { .state = mem::new(PoolState), .initialized = true };
+		defer catch self.destroy();
 
-	PoolState* state = self.state;
-	state.mutex.init()!;
-	state.work_ready.init()!;
-	state.work_done.init()!;
-	state.space_free.init()!;
-	state.threads = mem::new_array(Thread, workers);
-	state.queue = mem::new_array(WorkItem, workers * 4);
+		PoolState* state = self.state;
+		state.mutex.init()!;
+		state.work_ready.init()!;
+		state.work_done.init()!;
+		state.space_free.init()!;
+		state.threads = mem::new_array(Thread, workers);
+		state.queue = mem::new_array(WorkItem, workers * 4);
 
-	foreach (&thread : state.threads)
-	{
-		thread.create(&worker_main, state)!;
-		state.spawned++;
-	}
+		foreach (&thread : state.threads)
+		{
+			thread.create(&worker_main, state)!;
+			state.spawned++;
+		}
+	$endif
 }
 
 fn int worker_main(void* arg) @local
@@ -138,18 +147,23 @@ fn int worker_main(void* arg) @local
 *>
 fn void WorkerPool.push(&self, ThreadFn func, void* arg)
 {
-	PoolState* pool = self.state;
+	$if env::WASM:
+		func(arg);
+		return;
+	$else
+		PoolState* pool = self.state;
 
-	pool.mutex.lock();
-	while (pool.queue_len == pool.queue.len)
-	{
-		pool.space_free.wait(&pool.mutex);
-	}
-	sz tail = (pool.queue_head + pool.queue_len) % pool.queue.len;
-	pool.queue[tail] = { .func = func, .arg = arg };
-	pool.queue_len++;
-	pool.work_ready.signal();
-	pool.mutex.unlock();
+		pool.mutex.lock();
+		while (pool.queue_len == pool.queue.len)
+		{
+			pool.space_free.wait(&pool.mutex);
+		}
+		sz tail = (pool.queue_head + pool.queue_len) % pool.queue.len;
+		pool.queue[tail] = { .func = func, .arg = arg };
+		pool.queue_len++;
+		pool.work_ready.signal();
+		pool.mutex.unlock();
+	$endif
 }
 
 <*
@@ -157,16 +171,20 @@ fn void WorkerPool.push(&self, ThreadFn func, void* arg)
 *>
 fn void WorkerPool.join(&self)
 {
-	if (!self.initialized) return;
+	$if env::WASM:
+		return;
+	$else
+		if (!self.initialized) return;
 
-	PoolState* pool = self.state;
+		PoolState* pool = self.state;
 
-	pool.mutex.lock();
-	while (pool.queue_len > 0 || pool.in_flight > 0)
-	{
-		pool.work_done.wait(&pool.mutex);
-	}
-	pool.mutex.unlock();
+		pool.mutex.lock();
+		while (pool.queue_len > 0 || pool.in_flight > 0)
+		{
+			pool.work_done.wait(&pool.mutex);
+		}
+		pool.mutex.unlock();
+	$endif
 }
 
 <*
@@ -175,35 +193,40 @@ fn void WorkerPool.join(&self)
 *>
 fn void WorkerPool.destroy(&self)
 {
-	if (!self.initialized) return;
-
-	PoolState* pool = self.state;
-	if (pool == null)
-	{
+	$if env::WASM:
 		*self = { };
 		return;
-	}
+	$else
+		if (!self.initialized) return;
 
-	if (pool.spawned > 0)
-	{
-		pool.mutex.lock();
-		pool.stop = true;
-		pool.work_ready.broadcast();
-		pool.mutex.unlock();
-
-		foreach (&thread : pool.threads[:pool.spawned])
+		PoolState* pool = self.state;
+		if (pool == null)
 		{
-			thread.join();
+			*self = { };
+			return;
 		}
-	}
 
-	pool.mutex.destroy();
-	pool.work_ready.destroy();
-	pool.work_done.destroy();
-	pool.space_free.destroy();
-	if (pool.threads.ptr != null) mem::free(pool.threads.ptr);
-	if (pool.queue.ptr != null) mem::free(pool.queue.ptr);
-	// Last: every worker has been joined, so nothing dereferences this block any more.
-	mem::free(pool);
-	*self = { };
+		if (pool.spawned > 0)
+		{
+			pool.mutex.lock();
+			pool.stop = true;
+			pool.work_ready.broadcast();
+			pool.mutex.unlock();
+
+			foreach (&thread : pool.threads[:pool.spawned])
+			{
+				thread.join();
+			}
+		}
+
+		pool.mutex.destroy();
+		pool.work_ready.destroy();
+		pool.work_done.destroy();
+		pool.space_free.destroy();
+		if (pool.threads.ptr != null) mem::free(pool.threads.ptr);
+		if (pool.queue.ptr != null) mem::free(pool.queue.ptr);
+		// Last: every worker has been joined, so nothing dereferences this block any more.
+		mem::free(pool);
+		*self = { };
+	$endif
 }
